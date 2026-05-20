@@ -12,15 +12,15 @@ class Settings(BaseSettings):
 
     WP_BASE_URL: str = "https://example.com"
 
-    WC_KEY_READ: str = ""
-    WC_KEY_SECRET_READ: str = ""
+    WC_READ_PUBLIC_KEY: str = ""
+    WC_READ_SECRET_KEY: str = ""
 
-    WC_KEY_WRITE: str = ""
-    WC_KEY_SECRET_WRITE: str = ""
+    WC_WRITE_PUBLIC_KEY: str = ""
+    WC_WRITE_SECRET_KEY: str = ""
 
-    SJL_AUTH_CODE: str = ""
+    AUTH_CODE: str = ""
 
-    JWT_SECRET: str = "change_me_to_a_strong_random_secret"
+    JWT_VERIFICATION_KEY: str = "change_me_to_a_strong_random_secret"
 
     REDIS_URL: str = "redis://localhost:6379/0"
 

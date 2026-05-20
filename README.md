@@ -51,18 +51,18 @@ Interactive docs: `http://localhost:8000/docs`
 
 ## Environment variables
 
-| Variable            | Description                                 | Default                    |
-|---------------------|---------------------------------------------|----------------------------|
-| `WP_BASE_URL`       | WordPress site base URL (no trailing slash) | —                          |
-| `WC_KEY_READ`       | WooCommerce read consumer key               | —                          |
-| `WC_KEY_SECRET_READ`| WooCommerce read consumer secret            | —                          |
-| `WC_KEY_WRITE`      | WooCommerce write consumer key              | —                          |
-| `WC_KEY_SECRET_WRITE`| WooCommerce write consumer secret          | —                          |
-| `SJL_AUTH_CODE`     | Simple JWT Login auth code                  | —                          |
-| `JWT_SECRET`        | Secret for verifying JWT signatures         | —                          |
-| `REDIS_URL`         | Redis connection URL                        | `redis://localhost:6379/0` |
+| Variable        | Description                                 | Default                    |
+|-----------------|---------------------------------------------|----------------------------|
+| `WP_BASE_URL`   | WordPress site base URL (no trailing slash) | —                          |
+| `WC_READ_PUBLIC_KEY`   | WooCommerce read consumer key               | —                          |
+| `WC_READ_SECRET_KEY`| WooCommerce read consumer secret            | —                          |
+| `WC_WRITE_PUBLIC_KEY`  | WooCommerce write consumer key              | —                          |
+| `WC_WRITE_SECRET_KEY`| WooCommerce write consumer secret          | —                          |
+| `AUTH_CODE`     | Simple JWT Login auth code                  | —                          |
+| `JWT_VERIFICATION_KEY`    | Secret for verifying JWT signatures         | —                          |
+| `REDIS_URL`     | Redis connection URL                        | `redis://localhost:6379/0` |
 | `CART_MERGE_POLICY` | Cart merge strategy: `merge` or `replace`   | `merge`                    |
-| `DEBUG`             | Enable debug mode                           | `False`                    |
+| `DEBUG`         | Enable debug mode                           | `False`                    |
 
 ## Endpoints
 
