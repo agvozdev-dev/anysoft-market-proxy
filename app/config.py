@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     CART_MERGE_POLICY: Literal["merge", "replace"] = "merge"
 
+    HTTP_TIMEOUT: float = 30.0
+
     DEBUG: bool = False
 
 
