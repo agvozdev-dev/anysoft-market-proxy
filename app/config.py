@@ -27,6 +27,7 @@ class Settings(BaseSettings):
 
     CART_MERGE_POLICY: Literal["merge", "replace"] = "merge"
     CART_TOKEN_TTL_SECONDS: int = 60 * 60 * 24 * 7  # 7 дней
+    CUSTOMER_ID_TTL_SECONDS: int = 60 * 60 * 24  # 1 день
 
     HTTP_TIMEOUT: float = 30.0
 
