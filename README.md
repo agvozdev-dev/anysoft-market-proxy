@@ -26,13 +26,30 @@ AnySoftMarketProxy/
 │   │       ├── router.py     # Aggregates all v1 routers
 │   │       └── health.py     # GET /v1/health
 │   ├── dependencies/
-│   │   └── http_client.py    # httpx.AsyncClient singleton (lifespan)
+│   │   ├── http_client.py    # httpx.AsyncClient DI (generic, wc_read, wc_write, store)
+│   │   ├── redis_client.py   # Redis asyncio DI
+│   │   ├── jwt_user.py       # Bearer JWT validation → current user
+│   │   ├── cart_session.py   # cart_session_id → Cart-Token (via Store API + Redis)
+│   │   └── customer_resolver.py  # wp_user_id → wc_customer_id (cached in Redis)
 │   └── schemas/
 │       └── common.py         # ErrorResponse, HealthResponse
 └── tests/
 ```
 
 ## Quick start
+
+### Docker (recommended)
+
+```bash
+cp .env.example .env   # fill in your values
+docker compose up --build
+```
+
+`REDIS_URL` is automatically set to `redis://redis:6379/0` inside the compose network — no manual change needed.
+
+### Local (venv)
+
+Requires a Redis instance running on `localhost:6379`.
 
 ```bash
 python -m venv .venv
