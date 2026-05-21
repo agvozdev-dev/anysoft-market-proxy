@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
 
     CART_MERGE_POLICY: Literal["merge", "replace"] = "merge"
+    CART_TOKEN_TTL_SECONDS: int = 60 * 60 * 24 * 7  # 7 дней
 
     HTTP_TIMEOUT: float = 30.0
 
