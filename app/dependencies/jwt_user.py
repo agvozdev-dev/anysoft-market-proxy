@@ -15,7 +15,8 @@ _WWW_AUTH = {"WWW-Authenticate": "Bearer"}
 
 
 class TokenPayload(BaseModel):
-    sub: str
+    id: str
+    email: str
     exp: int
     iat: int | None = None
 

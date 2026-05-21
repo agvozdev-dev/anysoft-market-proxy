@@ -11,7 +11,7 @@ TTL кэша: настраивается через CUSTOMER_ID_TTL_SECONDS (п�
   При одновременных запросах от одного пользователя только первый выполняет обращение
   к WooCommerce API. Остальные ждут снятия Redis-блокировки и читают уже записанный ID.
 
-Идентификатор пользователя берётся из поля `sub` JWT-токена, которое Simple JWT Login
+Идентификатор пользователя берётся из поля `id` JWT-токена, которое Simple JWT Login
 выставляет равным строковому представлению WP user ID (положительное целое число).
 """
 
@@ -117,7 +117,7 @@ async def resolve_customer_id(
         HTTPException 502 — если WooCommerce API недоступен.
         HTTPException 503 — если Redis недоступен.
     """
-    wp_user_id = _validate_wp_user_id(user.sub)
+    wp_user_id = _validate_wp_user_id(user.id)
     key = _redis_key(wp_user_id)
 
     try:

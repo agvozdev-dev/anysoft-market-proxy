@@ -20,8 +20,10 @@ class Settings(BaseSettings):
     WC_WRITE_SECRET_KEY: str = ""
 
     AUTH_CODE: str = ""
+    SJL_AUTH_KEY_PARAM: str = "AUTH_KEY"
 
     JWT_VERIFICATION_KEY: str = "change_me_to_a_strong_random_secret"
+    SJL_JWT_TTL_SECONDS: int = 3600
 
     REDIS_URL: str = "redis://localhost:6379/0"
 
