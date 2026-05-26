@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, status
 
 from app.dependencies.http_client import get_http_client, get_store_client
 from app.exceptions import AppError
+from app.utils.http import pagination_meta, raise_for_upstream_error
 
 logger = logging.getLogger(__name__)
 
@@ -47,42 +48,6 @@ async def _store_get(
         )
 
 
-def _raise_for_store_error(response: httpx.Response) -> None:
-    """Бросает AppError для неуспешных ответов Store API."""
-    if response.is_success:
-        return
-    body_preview = response.text[:200] if response.text else ""
-    if response.status_code == status.HTTP_404_NOT_FOUND:
-        raise AppError(
-            code="NOT_FOUND",
-            message="Resource not found",
-            http_status=status.HTTP_404_NOT_FOUND,
-        )
-    if response.is_client_error:
-        logger.warning(
-            "Store API client error %s %s — %s",
-            response.status_code,
-            response.url,
-            body_preview,
-        )
-        raise AppError(
-            code="UPSTREAM_ERROR",
-            message=f"Store API client error {response.status_code}",
-            http_status=status.HTTP_502_BAD_GATEWAY,
-        )
-    logger.error(
-        "Store API server error %s %s — %s",
-        response.status_code,
-        response.url,
-        body_preview,
-    )
-    raise AppError(
-        code="UPSTREAM_ERROR",
-        message=f"Store API server error {response.status_code}",
-        http_status=status.HTTP_502_BAD_GATEWAY,
-    )
-
-
 def _params(lang: str | None, **kwargs: Any) -> dict[str, Any]:
     """Собирает словарь query-параметров, добавляя lang если передан."""
     result: dict[str, Any] = {k: v for k, v in kwargs.items() if v is not None}
@@ -91,25 +56,9 @@ def _params(lang: str | None, **kwargs: Any) -> dict[str, Any]:
     return result
 
 
-def _safe_int(value: str | None, default: int) -> int:
-    """Безопасно конвертирует строку заголовка в int."""
-    try:
-        return int(value) if value is not None else default
-    except (ValueError, TypeError):
-        return default
-
-
-def _pagination_meta(response: httpx.Response) -> tuple[int, int]:
-    """Извлекает (total, total_pages) из заголовков X-WP-Total / X-WP-TotalPages."""
-    return (
-        _safe_int(response.headers.get("X-WP-Total"), 0),
-        _safe_int(response.headers.get("X-WP-TotalPages"), 1),
-    )
-
-
 def _paginated_raw(response: httpx.Response) -> dict[str, Any]:
     """Возвращает пагинированный ответ с сырыми данными из Store API без Pydantic-валидации."""
-    total, total_pages = _pagination_meta(response)
+    total, total_pages = pagination_meta(response)
     return {"items": response.json(), "total": total, "total_pages": total_pages}
 
 
@@ -196,7 +145,7 @@ async def list_categories(
     if lang:
         params["lang"] = lang
     response = await _store_get(client, _STORE_CATEGORIES, params or None)
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return _paginated_raw(response)
 
 
@@ -261,7 +210,7 @@ async def list_brands(
     response = await _store_get(client, _STORE_BRANDS, params or None)
     if response.status_code == status.HTTP_404_NOT_FOUND:
         return {"items": [], "total": 0, "total_pages": 0}
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return _paginated_raw(response)
 
 
@@ -276,7 +225,7 @@ async def get_filters(
     if lang:
         params["lang"] = lang
     response = await _store_get(client, _STORE_COLLECTION_DATA, params or None)
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return response.json()
 
 
@@ -461,7 +410,7 @@ async def list_products(
     if lang:
         params["lang"] = lang
     response = await _store_get(client, _STORE_PRODUCTS, params or None)
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return _paginated_raw(response)
 
 
@@ -510,7 +459,7 @@ async def search_products(
     if lang:
         params["lang"] = lang
     response = await _store_get(client, _STORE_PRODUCTS, params)
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return _paginated_raw(response)
 
 
@@ -523,7 +472,7 @@ async def get_product(
     """Детальная карточка товара. Ответ Store API передаётся без изменений."""
     params = _params(lang)
     response = await _store_get(client, f"{_STORE_PRODUCTS}/{product_id}", params)
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return response.json()
 
 
@@ -536,7 +485,7 @@ async def get_related_products(
     """Связанные товары. Один upstream-запрос, данные извлекаются из _embedded / related_products."""
     params = _params(lang, _embed=1)
     response = await _store_get(client, f"{_STORE_PRODUCTS}/{product_id}", params)
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return _related_raw(response.json())
 
 
@@ -557,5 +506,5 @@ async def get_product_addons(
         )
     if response.status_code == status.HTTP_404_NOT_FOUND:
         return []
-    _raise_for_store_error(response)
+    raise_for_upstream_error(response, logger=logger)
     return response.json()
