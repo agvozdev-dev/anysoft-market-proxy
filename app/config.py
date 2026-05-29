@@ -1,6 +1,5 @@
 from typing import Literal
 
-from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -25,11 +24,7 @@ class Settings(BaseSettings):
     JWT_VERIFICATION_KEY: str = "change_me_to_a_strong_random_secret"
     SJL_JWT_TTL_SECONDS: int = 3600
 
-    REDIS_URL: str = "redis://localhost:6379/0"
-
     CART_MERGE_POLICY: Literal["merge", "replace"] = "merge"
-    CART_TOKEN_TTL_SECONDS: int = 60 * 60 * 24 * 7  # 7 дней
-    CUSTOMER_ID_TTL_SECONDS: int = 60 * 60 * 24  # 1 день
 
     HTTP_TIMEOUT: float = 30.0
 

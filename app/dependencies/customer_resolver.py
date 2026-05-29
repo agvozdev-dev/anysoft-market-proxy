@@ -1,15 +1,10 @@
-"""Зависимость: маппинг wp_user_id → wc_customer_id с кэшированием в Redis.
+"""Зависимость: маппинг wp_user_id → wc_customer_id с кэшированием в памяти.
 
 WooCommerce присваивает зарегистрированным пользователям ID, совпадающий с WP user ID,
 однако для получения актуального customer_id (и верификации, что пользователь существует
 как покупатель) мы делаем один запрос к WC REST API и кэшируем результат.
 
-Формат Redis-ключа: wc_customer:{wp_user_id}
-TTL кэша: настраивается через CUSTOMER_ID_TTL_SECONDS (по умолчанию 1 день).
-
-Защита от thundering herd:
-  При одновременных запросах от одного пользователя только первый выполняет обращение
-  к WooCommerce API. Остальные ждут снятия Redis-блокировки и читают уже записанный ID.
+Кэш: cacheout.LRUCache, TTL 1 день (86400 с), не требует внешней зависимости.
 
 Идентификатор пользователя берётся из поля `id` JWT-токена, которое Simple JWT Login
 выставляет равным строковому представлению WP user ID (положительное целое число).
@@ -20,28 +15,14 @@ from typing import Annotated
 
 import httpx
 from fastapi import Depends, HTTPException, status
-from redis.asyncio import Redis
-from redis.exceptions import RedisError
 
-from app.config import settings
+from app.cache import customer_id_cache
 from app.dependencies.http_client import get_wc_read_client
 from app.dependencies.jwt_user import CurrentUser
-from app.dependencies.redis_client import get_redis
 
 logger = logging.getLogger(__name__)
 
-_REDIS_KEY_PREFIX = "wc_customer"
-_LOCK_PREFIX = "lock:wc_customer"
-_LOCK_TIMEOUT = 10  # секунд — максимальное время ожидания блокировки
 _WC_CUSTOMERS_PATH = "/wp-json/wc/v3/customers/{user_id}"
-
-
-def _redis_key(wp_user_id: str) -> str:
-    return f"{_REDIS_KEY_PREFIX}:{wp_user_id}"
-
-
-def _lock_key(wp_user_id: str) -> str:
-    return f"{_LOCK_PREFIX}:{wp_user_id}"
 
 
 def _validate_wp_user_id(sub: str) -> str:
@@ -104,10 +85,9 @@ async def _fetch_customer_id(wc_read_client: httpx.AsyncClient, wp_user_id: str)
 
 async def resolve_customer_id(
     user: CurrentUser,
-    redis: Annotated[Redis, Depends(get_redis)],
     wc_read_client: Annotated[httpx.AsyncClient, Depends(get_wc_read_client)],
 ) -> int:
-    """Resolve wp_user_id из JWT → wc_customer_id, кэшируя результат в Redis.
+    """Resolve wp_user_id из JWT → wc_customer_id, кэшируя результат в памяти.
 
     Возвращает целочисленный WooCommerce customer ID.
 
@@ -115,51 +95,18 @@ async def resolve_customer_id(
         HTTPException 400 — если JWT sub не является числовым user ID.
         HTTPException 404 — если пользователь не является покупателем WooCommerce.
         HTTPException 502 — если WooCommerce API недоступен.
-        HTTPException 503 — если Redis недоступен.
     """
     wp_user_id = _validate_wp_user_id(user.id)
-    key = _redis_key(wp_user_id)
 
-    try:
-        cached = await redis.get(key)
-    except RedisError as exc:
-        logger.error("Redis GET failed for key %s: %s", key, exc)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Cache unavailable",
-        )
+    cached: int | None = customer_id_cache.get(wp_user_id)
+    if cached is not None:
+        logger.debug("Cache hit for wp_user_id=%s", wp_user_id)
+        return cached
 
-    if cached:
-        return int(cached)
-
-    # Защита от thundering herd: только один запрос к WooCommerce API на wp_user_id.
-    async with redis.lock(_lock_key(wp_user_id), timeout=_LOCK_TIMEOUT):
-        # Повторная проверка после получения блокировки — другой корутин мог уже записать ID.
-        try:
-            cached = await redis.get(key)
-        except RedisError as exc:
-            logger.error("Redis GET (post-lock) failed for key %s: %s", key, exc)
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Cache unavailable",
-            )
-
-        if cached:
-            return int(cached)
-
-        logger.info("Cache miss for wp_user_id=%s, fetching from WooCommerce API", wp_user_id)
-        customer_id = await _fetch_customer_id(wc_read_client, wp_user_id)
-
-        try:
-            await redis.set(key, str(customer_id), ex=settings.CUSTOMER_ID_TTL_SECONDS)
-        except RedisError as exc:
-            logger.warning(
-                "Redis SET failed for key %s: %s — returning customer_id without caching",
-                key,
-                exc,
-            )
-
-        return customer_id
+    logger.info("Cache miss for wp_user_id=%s, fetching from WooCommerce API", wp_user_id)
+    customer_id = await _fetch_customer_id(wc_read_client, wp_user_id)
+    customer_id_cache.set(wp_user_id, customer_id)
+    return customer_id
 
 
 WcCustomerId = Annotated[int, Depends(resolve_customer_id)]
