@@ -19,6 +19,9 @@ class TokenPayload(BaseModel):
     email: str
     exp: int
     iat: int | None = None
+    # Исходный Bearer-токен; не из payload JWT, устанавливается зависимостью get_current_user.
+    # Нужен для проброса в downstream API (Dokan, WC Store checkout) без повторного вызова HTTPBearer.
+    raw_token: str = ""
 
 
 async def get_current_user(
@@ -47,7 +50,7 @@ async def get_current_user(
             detail="Invalid token",
             headers=_WWW_AUTH,
         )
-    return TokenPayload(**raw)
+    return TokenPayload(**raw, raw_token=creds.credentials)
 
 
 CurrentUser = Annotated[TokenPayload, Depends(get_current_user)]

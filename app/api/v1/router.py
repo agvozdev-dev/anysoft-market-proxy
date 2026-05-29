@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.v1 import auth, cart, catalog, health, orders, vendor, vendors
+from app.api.v1 import auth, cart, catalog, checkout, health, orders, vendor, vendors
 
 router = APIRouter(prefix="/v1")
 
@@ -11,3 +11,4 @@ router.include_router(orders.router, prefix="/orders", tags=["orders"])
 router.include_router(vendors.router, prefix="/vendors", tags=["vendors"])
 router.include_router(vendor.router, prefix="/vendor", tags=["vendor"])
 router.include_router(cart.router, prefix="/cart", tags=["cart"])
+router.include_router(checkout.router, prefix="/checkout", tags=["checkout"])

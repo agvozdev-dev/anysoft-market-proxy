@@ -15,6 +15,10 @@ Thread-safe: cacheout использует threading.Lock, поэтому без
   "vendors:"              — список магазинов
   "vendor:"               — детали конкретного магазина
   "vendor:<id>:products:" — товары конкретного магазина
+
+Зарезервированные ключи checkout_cache (checkout.py):
+  "shipping_methods" — список зон/методов доставки
+  "payment_methods"  — список доступных методов оплаты
 """
 
 from cacheout import LRUCache
@@ -30,3 +34,6 @@ customer_id_cache: LRUCache = LRUCache(maxsize=2048, ttl=86400)
 
 # X-Cart-Session UUID (str) → WC Cart-Token (str); TTL 7 дней
 cart_session_cache: LRUCache = LRUCache(maxsize=4096, ttl=604800)
+
+# Методы доставки и оплаты (TTL 5 мин); ключи: "shipping_methods", "payment_methods"
+checkout_cache: LRUCache = LRUCache(maxsize=8, ttl=300)
