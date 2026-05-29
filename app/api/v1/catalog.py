@@ -487,24 +487,3 @@ async def get_related_products(
     response = await _store_get(client, f"{_STORE_PRODUCTS}/{product_id}", params)
     raise_for_upstream_error(response, logger=logger)
     return _related_raw(response.json())
-
-
-@router.get("/products/{product_id}/addons", response_model=list[dict[str, Any]])
-async def get_product_addons(
-    product_id: int,
-    client: HttpClient,
-) -> list[dict[str, Any]]:
-    """Дополнения товара через Bridge-плагин. Graceful 404 → пустой список."""
-    path = f"/wp-json/anysoft/v1/products/{product_id}/addons"
-    try:
-        response = await client.get(path)
-    except httpx.RequestError as exc:
-        raise AppError(
-            code="UPSTREAM_ERROR",
-            message=f"Bridge unreachable: {exc}",
-            http_status=status.HTTP_502_BAD_GATEWAY,
-        )
-    if response.status_code == status.HTTP_404_NOT_FOUND:
-        return []
-    raise_for_upstream_error(response, logger=logger)
-    return response.json()
