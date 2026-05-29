@@ -10,8 +10,8 @@ from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.cache import vendors_cache
 from app.dependencies.http_client import get_http_client, get_wc_write_client
-from app.exceptions import AppError
 from app.schemas.vendors import VendorRegisterRequest
+from app.utils.dokan import dokan_get, dokan_post
 from app.utils.http import paginated_raw, raise_for_upstream_error
 
 logger = logging.getLogger(__name__)
@@ -22,43 +22,6 @@ WcWriteClient = Annotated[httpx.AsyncClient, Depends(get_wc_write_client)]
 
 _DOKAN_BASE = "/wp-json/dokan/v1"
 _DOKAN_STORES = f"{_DOKAN_BASE}/stores"
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-
-async def _dokan_get(
-    client: httpx.AsyncClient,
-    path: str,
-    params: dict[str, Any] | None = None,
-) -> httpx.Response:
-    """GET к Dokan API без авторизации. Сетевые ошибки → 502 UPSTREAM_ERROR."""
-    try:
-        return await client.get(path, params=params)
-    except httpx.RequestError as exc:
-        raise AppError(
-            code="UPSTREAM_ERROR",
-            message=f"Dokan API unreachable [{path}]: {exc}",
-            http_status=status.HTTP_502_BAD_GATEWAY,
-        )
-
-
-async def _dokan_post(
-    client: httpx.AsyncClient,
-    path: str,
-    json_body: dict[str, Any],
-) -> httpx.Response:
-    """POST к Dokan API. Сетевые ошибки → 502 UPSTREAM_ERROR."""
-    try:
-        return await client.post(path, json=json_body)
-    except httpx.RequestError as exc:
-        raise AppError(
-            code="UPSTREAM_ERROR",
-            message=f"Dokan API unreachable [{path}]: {exc}",
-            http_status=status.HTTP_502_BAD_GATEWAY,
-        )
 
 
 def _cache_key(prefix: str, params: dict[str, Any]) -> str:
@@ -84,7 +47,7 @@ async def register_vendor(
     Поля, не переданные клиентом, не включаются в запрос (exclude_unset).
     """
     logger.info("vendor register: username=%s email=%s", body.username, body.email)
-    response = await _dokan_post(client, f"{_DOKAN_STORES}/", body.model_dump(exclude_unset=True))
+    response = await dokan_post(client, f"{_DOKAN_STORES}/", body.model_dump(exclude_unset=True))
     raise_for_upstream_error(response, resource="VendorRegister", logger=logger)
     return response.json()
 
@@ -116,7 +79,7 @@ async def list_vendors(
         logger.debug("vendors cache hit: %s", key)
         return hit
 
-    response = await _dokan_get(client, _DOKAN_STORES, params)
+    response = await dokan_get(client, _DOKAN_STORES, params=params)
     raise_for_upstream_error(response, resource="Vendors", logger=logger)
     result = paginated_raw(response)
     vendors_cache.set(key, result)
@@ -145,7 +108,7 @@ async def list_vendor_products(
         logger.debug("vendor products cache hit: %s", key)
         return hit
 
-    response = await _dokan_get(client, f"{_DOKAN_STORES}/{vendor_id}/products", params)
+    response = await dokan_get(client, f"{_DOKAN_STORES}/{vendor_id}/products", params=params)
     raise_for_upstream_error(response, resource="VendorProducts", logger=logger)
     result = paginated_raw(response)
     vendors_cache.set(key, result)
@@ -161,7 +124,7 @@ async def list_vendor_reviews(
 ) -> dict[str, Any]:
     """Отзывы о продавце. Результат не кэшируется — данные меняются часто."""
     params: dict[str, Any] = {"page": page, "per_page": per_page}
-    response = await _dokan_get(client, f"{_DOKAN_STORES}/{vendor_id}/reviews", params)
+    response = await dokan_get(client, f"{_DOKAN_STORES}/{vendor_id}/reviews", params=params)
     raise_for_upstream_error(response, resource="VendorReviews", logger=logger)
     return paginated_raw(response)
 
@@ -178,7 +141,7 @@ async def get_vendor(
         logger.debug("vendor cache hit: %s", key)
         return hit
 
-    response = await _dokan_get(client, f"{_DOKAN_STORES}/{vendor_id}")
+    response = await dokan_get(client, f"{_DOKAN_STORES}/{vendor_id}")
     raise_for_upstream_error(response, resource="Vendor", logger=logger)
     result: dict[str, Any] = response.json()
     vendors_cache.set(key, result)
