@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Header, Query, Request, status
 
 from app.dependencies.http_client import get_http_client, get_store_client
 from app.exceptions import AppError
-from app.utils.http import pagination_meta, raise_for_upstream_error
+from app.utils.http import paginated_raw, pagination_meta, raise_for_upstream_error
 
 logger = logging.getLogger(__name__)
 
@@ -54,12 +54,6 @@ def _params(lang: str | None, **kwargs: Any) -> dict[str, Any]:
     if lang:
         result["lang"] = lang
     return result
-
-
-def _paginated_raw(response: httpx.Response) -> dict[str, Any]:
-    """Возвращает пагинированный ответ с сырыми данными из Store API без Pydantic-валидации."""
-    total, total_pages = pagination_meta(response)
-    return {"items": response.json(), "total": total, "total_pages": total_pages}
 
 
 def _related_raw(data: dict[str, Any]) -> list[Any]:
@@ -146,7 +140,7 @@ async def list_categories(
         params["lang"] = lang
     response = await _store_get(client, _STORE_CATEGORIES, params or None)
     raise_for_upstream_error(response, logger=logger)
-    return _paginated_raw(response)
+    return paginated_raw(response)
 
 
 @router.get(
@@ -211,7 +205,7 @@ async def list_brands(
     if response.status_code == status.HTTP_404_NOT_FOUND:
         return {"items": [], "total": 0, "total_pages": 0}
     raise_for_upstream_error(response, logger=logger)
-    return _paginated_raw(response)
+    return paginated_raw(response)
 
 
 @router.get("/filters")
@@ -411,7 +405,7 @@ async def list_products(
         params["lang"] = lang
     response = await _store_get(client, _STORE_PRODUCTS, params or None)
     raise_for_upstream_error(response, logger=logger)
-    return _paginated_raw(response)
+    return paginated_raw(response)
 
 
 @router.get(
@@ -460,7 +454,7 @@ async def search_products(
         params["lang"] = lang
     response = await _store_get(client, _STORE_PRODUCTS, params)
     raise_for_upstream_error(response, logger=logger)
-    return _paginated_raw(response)
+    return paginated_raw(response)
 
 
 @router.get("/products/{product_id}")

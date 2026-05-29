@@ -28,6 +28,12 @@ def pagination_meta(response: httpx.Response) -> tuple[int, int]:
     )
 
 
+def paginated_raw(response: httpx.Response) -> dict[str, Any]:
+    """Возвращает пагинированный ответ {items, total, total_pages} без Pydantic-валидации."""
+    total, total_pages = pagination_meta(response)
+    return {"items": response.json(), "total": total, "total_pages": total_pages}
+
+
 def raise_for_upstream_error(
     response: httpx.Response,
     *,
