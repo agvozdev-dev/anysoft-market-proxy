@@ -1,0 +1,675 @@
+{
+  "info": {
+    "name": "AnySoftMarketProxy",
+    "_postman_id": "anysoftmarketproxy-v2",
+    "description": "Полная коллекция эндпоинтов прокси-сервиса AnySoftMarketProxy.\n\nПеред запросом:\n1. Выполните «Auth / Login» — токен сохранится автоматически в переменную {{token}}.\n2. Для корзины используйте переменную {{cart_session}} (любой UUID).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",   "value": "http://localhost:8000",      "description": "Базовый URL прокси" },
+    { "key": "token",      "value": "",                           "description": "JWT access-токен (заполняется скриптом Login)" },
+    { "key": "cart_session","value": "550e8400-e29b-41d4-a716-446655440000", "description": "UUID сессии корзины (X-Cart-Session)" },
+    { "key": "product_id", "value": "1",                          "description": "ID товара для тестов" },
+    { "key": "vendor_id",  "value": "1",                          "description": "ID продавца для тестов" },
+    { "key": "order_id",   "value": "1",                          "description": "ID заказа для тестов" },
+    { "key": "item_key",   "value": "",                           "description": "Ключ позиции корзины (из ответа POST /cart/items)" }
+  ],
+  "item": [
+
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/health",
+            "description": "Healthcheck — статус сервиса и доступность upstream WordPress."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST /auth/login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.access_token) {",
+                  "  pm.collectionVariables.set('token', json.access_token);",
+                  "  console.log('Token saved:', json.access_token.substring(0, 20) + '...');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/v1/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "description": "Вход по email + password. Токен сохраняется в {{token}} автоматически."
+          }
+        },
+        {
+          "name": "POST /auth/register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"newuser@example.com\",\n  \"password\": \"StrongPass123!\",\n  \"first_name\": \"Иван\",\n  \"last_name\": \"Иванов\"\n}"
+            },
+            "description": "Регистрация нового покупателя. Возвращает JWT."
+          }
+        },
+        {
+          "name": "POST /auth/refresh",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/v1/auth/refresh",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refresh_token\": \"{{token}}\"\n}"
+            },
+            "description": "Обновление access-токена по текущему (или истёкшему) токену."
+          }
+        },
+        {
+          "name": "POST /auth/logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/v1/auth/logout",
+            "description": "Инвалидация текущего JWT."
+          }
+        },
+        {
+          "name": "POST /auth/forgot-password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/v1/auth/forgot-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}"
+            },
+            "description": "Запрос письма для сброса пароля. Всегда возвращает success."
+          }
+        },
+        {
+          "name": "POST /auth/reset-password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/v1/auth/reset-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"new_password\": \"NewStrongPass456!\",\n  \"reset_key\": \"KEY_FROM_EMAIL\"\n}"
+            },
+            "description": "Установка нового пароля по коду из письма."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "GET /catalog/categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/catalog/categories?page=1&per_page=20&hide_empty=true",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "catalog", "categories"],
+              "query": [
+                { "key": "page",       "value": "1" },
+                { "key": "per_page",   "value": "20" },
+                { "key": "hide_empty", "value": "true" },
+                { "key": "parent",     "value": "0",   "disabled": true, "description": "0 = корневые категории" },
+                { "key": "orderby",    "value": "name", "disabled": true },
+                { "key": "order",      "value": "asc",  "disabled": true }
+              ]
+            },
+            "description": "Дерево категорий каталога."
+          }
+        },
+        {
+          "name": "GET /catalog/brands",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/catalog/brands?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "catalog", "brands"],
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Список брендов. Graceful 404 → пустой список."
+          }
+        },
+        {
+          "name": "GET /catalog/filters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/catalog/filters?category=electronics",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "catalog", "filters"],
+              "query": [
+                { "key": "category", "value": "electronics", "disabled": true },
+                { "key": "brand",    "value": "",             "disabled": true }
+              ]
+            },
+            "description": "Доступные фильтры для текущей выборки (Ajax Filter)."
+          }
+        },
+        {
+          "name": "GET /catalog/products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/catalog/products?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "catalog", "products"],
+              "query": [
+                { "key": "page",         "value": "1" },
+                { "key": "per_page",     "value": "20" },
+                { "key": "orderby",      "value": "date",     "disabled": true },
+                { "key": "order",        "value": "desc",     "disabled": true },
+                { "key": "category",     "value": "",         "disabled": true, "description": "ID или slug категории" },
+                { "key": "brand",        "value": "",         "disabled": true },
+                { "key": "on_sale",      "value": "true",     "disabled": true },
+                { "key": "featured",     "value": "true",     "disabled": true },
+                { "key": "min_price",    "value": "",         "disabled": true },
+                { "key": "max_price",    "value": "",         "disabled": true },
+                { "key": "stock_status", "value": "instock",  "disabled": true }
+              ]
+            },
+            "description": "Список товаров с фильтрацией, сортировкой и пагинацией."
+          }
+        },
+        {
+          "name": "GET /catalog/products/search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/catalog/products/search?search=ноутбук&page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "catalog", "products", "search"],
+              "query": [
+                { "key": "search",   "value": "ноутбук" },
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" },
+                { "key": "orderby",  "value": "popularity", "disabled": true },
+                { "key": "order",    "value": "desc",       "disabled": true }
+              ]
+            },
+            "description": "Полнотекстовый поиск. Параметр search обязателен."
+          }
+        },
+        {
+          "name": "GET /catalog/products/{id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/catalog/products/{{product_id}}",
+            "description": "Карточка товара: атрибуты, вариации, информация о продавце."
+          }
+        },
+        {
+          "name": "GET /catalog/products/{id}/related",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/catalog/products/{{product_id}}/related",
+            "description": "Похожие и сопутствующие товары."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Vendors (публичные)",
+      "item": [
+        {
+          "name": "GET /vendors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/vendors/?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "vendors", ""],
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" },
+                { "key": "featured", "value": "true", "disabled": true },
+                { "key": "search",   "value": "",     "disabled": true }
+              ]
+            },
+            "description": "Список магазинов продавцов. Ответ кэшируется 5 мин."
+          }
+        },
+        {
+          "name": "GET /vendors/{id}",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/vendors/{{vendor_id}}",
+            "description": "Профиль магазина продавца: контакты, политики, рейтинг."
+          }
+        },
+        {
+          "name": "GET /vendors/{id}/products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/vendors/{{vendor_id}}/products?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "vendors", "{{vendor_id}}", "products"],
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Товары конкретного продавца (публичные)."
+          }
+        },
+        {
+          "name": "GET /vendors/{id}/reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/vendors/{{vendor_id}}/reviews?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "vendors", "{{vendor_id}}", "reviews"],
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Отзывы о продавце с пагинацией."
+          }
+        },
+        {
+          "name": "POST /vendors/register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{base_url}}/v1/vendors/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"my_shop\",\n  \"email\": \"vendor@example.com\",\n  \"password\": \"StrongPass123!\",\n  \"store_name\": \"Мой магазин\",\n  \"first_name\": \"Иван\",\n  \"last_name\": \"Продавцов\",\n  \"phone\": \"+71234567890\"\n}"
+            },
+            "description": "Регистрация нового продавца через Dokan API."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Vendor (мой магазин, auth)",
+      "item": [
+        {
+          "name": "GET /vendor/dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/v1/vendor/dashboard",
+            "description": "Сводка дашборда текущего продавца: продажи, заказы, баланс."
+          }
+        },
+        {
+          "name": "GET /vendor/products",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/vendor/products?page=1&per_page=20",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "vendor", "products"],
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" }
+              ]
+            },
+            "description": "Список товаров текущего продавца. Требует JWT."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Cart (корзина)",
+      "description": "Все запросы требуют заголовка X-Cart-Session с UUID сессии.",
+      "item": [
+        {
+          "name": "GET /cart",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/cart",
+            "description": "Текущее состояние корзины: товары, суммы, налоги, купоны."
+          }
+        },
+        {
+          "name": "POST /cart/items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json && json.items && json.items.length > 0) {",
+                  "  pm.collectionVariables.set('item_key', json.items[0].key);",
+                  "  console.log('item_key saved:', json.items[0].key);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{product_id}},\n  \"quantity\": 1\n}"
+            },
+            "description": "Добавить товар в корзину. Ключ позиции сохраняется в {{item_key}}."
+          }
+        },
+        {
+          "name": "POST /cart/items — с вариацией",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/cart/items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{product_id}},\n  \"quantity\": 2,\n  \"variation_id\": 5,\n  \"item_data\": {\n    \"attribute_color\": \"red\"\n  }\n}"
+            },
+            "description": "Добавить вариативный товар с атрибутами."
+          }
+        },
+        {
+          "name": "PUT /cart/items/{key}",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/cart/items/{{item_key}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 3\n}"
+            },
+            "description": "Изменить количество позиции в корзине."
+          }
+        },
+        {
+          "name": "DELETE /cart/items/{key}",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/cart/items/{{item_key}}",
+            "description": "Удалить позицию из корзины."
+          }
+        },
+        {
+          "name": "POST /cart/coupon",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/cart/coupon",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"PROMO2025\"\n}"
+            },
+            "description": "Применить купон к корзине."
+          }
+        },
+        {
+          "name": "DELETE /cart/coupon",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/cart/coupon?code=PROMO2025",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "cart", "coupon"],
+              "query": [{ "key": "code", "value": "PROMO2025" }]
+            },
+            "description": "Удалить купон из корзины. Код передаётся как query-параметр."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Checkout",
+      "item": [
+        {
+          "name": "GET /checkout/shipping-methods",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/checkout/shipping-methods",
+            "description": "Доступные зоны и методы доставки. Кэшируется 5 мин."
+          }
+        },
+        {
+          "name": "GET /checkout/payment-methods",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/checkout/payment-methods",
+            "description": "Активные методы оплаты. Кэшируется 5 мин."
+          }
+        },
+        {
+          "name": "POST /checkout (авторизованный)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "Authorization",  "value": "Bearer {{token}}" },
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/checkout",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"payment_method\": \"cod\",\n  \"billing_address\": {\n    \"first_name\": \"Иван\",\n    \"last_name\": \"Иванов\",\n    \"address_1\": \"ул. Ленина, 1\",\n    \"city\": \"Москва\",\n    \"postcode\": \"101000\",\n    \"country\": \"RU\",\n    \"phone\": \"+71234567890\"\n  },\n  \"shipping_address\": {\n    \"first_name\": \"Иван\",\n    \"last_name\": \"Иванов\",\n    \"address_1\": \"ул. Ленина, 1\",\n    \"city\": \"Москва\",\n    \"postcode\": \"101000\",\n    \"country\": \"RU\"\n  },\n  \"customer_note\": \"Позвоните перед доставкой\"\n}"
+            },
+            "description": "Создать заказ для авторизованного пользователя."
+          }
+        },
+        {
+          "name": "POST /checkout/guest",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",   "value": "application/json" },
+              { "key": "X-Cart-Session", "value": "{{cart_session}}" }
+            ],
+            "url": "{{base_url}}/v1/checkout/guest",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"guest@example.com\",\n  \"payment_method\": \"cod\",\n  \"billing_address\": {\n    \"first_name\": \"Гость\",\n    \"last_name\": \"Гостев\",\n    \"address_1\": \"ул. Пушкина, 10\",\n    \"city\": \"Санкт-Петербург\",\n    \"postcode\": \"190000\",\n    \"country\": \"RU\",\n    \"phone\": \"+70987654321\"\n  },\n  \"shipping_address\": {\n    \"first_name\": \"Гость\",\n    \"last_name\": \"Гостев\",\n    \"address_1\": \"ул. Пушкина, 10\",\n    \"city\": \"Санкт-Петербург\",\n    \"postcode\": \"190000\",\n    \"country\": \"RU\"\n  }\n}"
+            },
+            "description": "Оформление без регистрации. Поле email обязательно."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "Orders (заказы, auth)",
+      "item": [
+        {
+          "name": "GET /orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/orders?page=1&per_page=20&orderby=date&order=desc",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "orders"],
+              "query": [
+                { "key": "page",     "value": "1" },
+                { "key": "per_page", "value": "20" },
+                { "key": "orderby",  "value": "date", "description": "date | id | modified" },
+                { "key": "order",    "value": "desc" },
+                { "key": "status",   "value": "",     "disabled": true, "description": "pending | processing | completed | cancelled | on-hold" }
+              ]
+            },
+            "description": "История заказов текущего пользователя."
+          }
+        },
+        {
+          "name": "GET /orders — фильтр по статусу",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/v1/orders?status=processing",
+              "host": ["{{base_url}}"],
+              "path": ["v1", "orders"],
+              "query": [{ "key": "status", "value": "processing" }]
+            },
+            "description": "Заказы в статусе processing."
+          }
+        },
+        {
+          "name": "GET /orders/{id}",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/v1/orders/{{order_id}}",
+            "description": "Детали заказа. 404 если заказ не принадлежит пользователю."
+          }
+        },
+        {
+          "name": "POST /orders/{id}/cancel",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/v1/orders/{{order_id}}/cancel",
+            "description": "Отмена заказа. Допустимые статусы: pending, processing, on-hold."
+          }
+        },
+        {
+          "name": "GET /orders/{id}/tracking",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": "{{base_url}}/v1/orders/{{order_id}}/tracking",
+            "description": "Трекинг-информация заказа из meta_data."
+          }
+        },
+        {
+          "name": "POST /orders/{id}/review",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type",  "value": "application/json" }
+            ],
+            "url": "{{base_url}}/v1/orders/{{order_id}}/review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": {{product_id}},\n  \"rating\": 5,\n  \"review\": \"Отличный товар, быстрая доставка!\",\n  \"reviewer\": \"Иван Иванов\"\n}"
+            },
+            "description": "Отзыв о товаре. Заказ должен быть в статусе completed."
+          }
+        },
+        {
+          "name": "— Чужой заказ (ожидаем 404)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/v1/orders/99999",
+            "description": "Негативный тест: чужой заказ должен вернуть 404."
+          }
+        },
+        {
+          "name": "— Без токена (ожидаем 403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/v1/orders",
+            "description": "Негативный тест: без токена должен вернуть 403."
+          }
+        },
+        {
+          "name": "— Отмена завершённого заказа (ожидаем 409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{base_url}}/v1/orders/{{order_id}}/cancel",
+            "description": "Негативный тест: отмена заказа в недопустимом статусе → 409."
+          }
+        }
+      ]
+    }
+
+  ]
+}
